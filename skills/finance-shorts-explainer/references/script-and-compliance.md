@@ -30,6 +30,23 @@
 - 具体的入场建议或喊单（"现在就买黄金"）。
 - 没有来源的数据：如"多数散户亏损"的具体比例，只能引用公司或监管机构正式披露的数字，并在画面上标注来源。
 
+### 合规 profile
+
+上面这些底线写成了 `compliance/` 下的 profile，`lint_script.py` 按 profile 检查：
+
+| profile | 用于 | 比 generic 多什么 |
+|---|---|---|
+| `generic` | 默认；杠杆类产品，没定监管地区 | —（禁用词、片尾风险提示、盈亏两个方向；免责声明缺失只提醒） |
+| `asic` | 面向澳大利亚 | 更多夸大用语禁用词（低风险、稳定收益、高胜率…）；免责声明缺失算错误；提醒提到追加保证金或强平（RG 234 要求突出杠杆产品的特殊风险） |
+| `fca` | 面向英国 | 免责声明缺失算错误；片尾风险提示要有 COBS 22.5 标准警示的三个要点：复杂产品、杠杆、可能迅速亏损 |
+| `general` | 非金融题材 | 关闭禁用词、风险提示、两个方向的检查，只保留文案结构检查 |
+
+- 选法：`brief.compliance` 写 profile 名；命令行 `--profile` 优先。`engine.py check` 用 brief 里的设置。
+- 免责声明：写在 script.json 顶层 `"disclaimer": "本视频仅供教育参考，不构成投资建议"`。文案检查看它，`engine.py check` 确认它在最后一个场景的画面上出现，并至少停留 2 秒。
+- 品牌内容：`brief.brand` 填了公司名时，profile 的 `brand_notes` 会作为提醒列出（如 FCA 要求写明该公司零售账户亏损百分比，只能用公司官方数据）。
+- 自定义：复制一个 json，改 `name`，用 `"extends": "generic"` 继承；`banned` 追加禁用词，`require` 按 `id` 覆盖或新增（`where`: `last` 片尾 / `all` 全片，`level`: `error` / `warn`，`pattern` 是正则）。公司合规团队给了固定措辞时，把它写成一条 `require`。
+- profile 是根据公开指引整理的检查项，`references` 里列了出处；不是法律意见，规则更新时以监管原文和公司合规意见为准。
+
 数字来源表写在 `brief.facts`（借鉴 wzwailr/creating-explainer-videos-skill 的证据表，MIT）：
 `{"claim": "…", "type": "example"}` 表示举例或假设；`{"claim": "…", "type": "sourced", "source": "链接或文件", "checked": "2026-12-01"}` 表示真实数据，必须有来源和核实日期。`lint_script.py` 会检查。
 - 竞争对手的名字或比较，除非合规团队同意。

@@ -1,0 +1,10 @@
+{
+  "name": "general",
+  "description": "非金融题材（科技、生活、历史科普等）：关闭金融合规检查，只保留文案结构、朗读写法、时长和数字来源检查。",
+  "banned": [],
+  "rules": {"two_sided_examples": false},
+  "require": [],
+  "brand_notes": [],
+  "references": [],
+  "notes": "题材一旦涉及具体金融产品、收益或投资建议，改用 generic 或对应地区的 profile。"
+}

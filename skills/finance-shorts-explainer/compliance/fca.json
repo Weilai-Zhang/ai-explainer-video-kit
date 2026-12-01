@@ -1,0 +1,20 @@
+{
+  "name": "fca",
+  "extends": "generic",
+  "description": "英国（FCA）：在 generic 基础上，片尾风险提示要表达 COBS 22.5 标准警示的意思（复杂产品、杠杆、可能迅速亏损）。",
+  "banned": [],
+  "rules": {},
+  "require": [
+    {"id": "disclaimer", "where": "last", "level": "error",
+     "pattern": "(不构成投资建议|仅供教育|仅供参考)",
+     "hint": "缺少「仅供教育参考，不构成投资建议」：写进 script.json 顶层的 disclaimer 字段，并在片尾画面上显示"},
+    {"id": "fca_standard_warning", "where": "last", "level": "error",
+     "pattern": "^(?=.*复杂)(?=.*杠杆)(?=.*亏)",
+     "hint": "片尾风险提示要包含 COBS 22.5 标准警示的三个要点：复杂产品、杠杆、可能迅速亏损（如「CFD 是复杂的杠杆产品，亏损可能被迅速放大」）"}
+  ],
+  "brand_notes": [
+    "以公司名义推广 CFD 时，COBS 22.5 要求英文标准警示，并写明该公司零售账户亏损的百分比（按季度更新）：这个数字只能用公司提供的官方数据。"
+  ],
+  "references": ["https://handbook.fca.org.uk/handbook/cobs22/cobs22s5"],
+  "notes": "根据 FCA Handbook 整理的检查项，不是法律意见；以公司合规团队意见为准。"
+}

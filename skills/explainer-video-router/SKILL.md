@@ -19,7 +19,7 @@ description: "AI 讲解视频总入口：从一个主题或一篇文章做出带
 | 已有真人口播视频，想加环绕人物的 3D 字幕 | `camera-3d-captions` | HyperFrames | 依素材 | 可（Apache-2.0） |
 | 手写字片头、照片转油画、短视频重绘 | `p5-paint-animation` | p5.js + Node | 片段 | 可（Apache-2.0） |
 
-拿不准时：竖屏 + 一分钟左右 → `finance-shorts-explainer`（换掉财经合规部分也能讲别的题材）；横屏 + 几分钟 → `anything2explainer`。
+拿不准时：竖屏 + 一分钟左右 → `finance-shorts-explainer`（不是金融题材时把 `brief.compliance` 设为 `general`，关闭金融合规检查，其余流程照用）；横屏 + 几分钟 → `anything2explainer`。
 
 选定后，**读那个 skill 的 SKILL.md 并照它的流程走**；本文件只负责分流和补充跨 skill 的经验。
 
@@ -38,7 +38,7 @@ description: "AI 讲解视频总入口：从一个主题或一篇文章做出带
 
 ## 3. 跨 skill 可以互相借的东西
 
-- 做 `finance-shorts-explainer` 时，可以参考 `anything2explainer/reference/narration-guidance.zh.md`（口播 13 条原则 + 起飞前检查表）和 `reference/composition-and-light.md`、`examples/contrast/`（主角尺寸、光跟主角、正反例）。**只借思路、自己重写**，不要把 anything2explainer 的代码或原文复制进其他 skill，因为它是非商业许可。
+- 做 `finance-shorts-explainer` 时，可以参考 `anything2explainer/reference/narration-guidance.zh.md`（口播 13 条原则 + 起飞前检查表）和 `anything2explainer/reference/composition-and-light.md`、`anything2explainer/examples/contrast/`（主角尺寸、光跟主角、正反例）。**只借思路、自己重写**，不要把 anything2explainer 的代码或原文复制进其他 skill，因为它是非商业许可。
 - `vox-explainer/references/motion-continuity.md` 和 `velocity-matched-transitions.md` 讲转场速度匹配，思路对 Remotion 也适用。
 - `p5-paint-animation` 的手写字可以做任何片子的片头，导出 mp4 后当素材叠进去。
 

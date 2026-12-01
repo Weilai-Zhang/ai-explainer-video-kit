@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  skills:
+    name: SKILL.md 结构检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python3 tests/check_skills.py
+      - name: shell 脚本语法
+        run: |
+          bash -n install.sh
+          for f in skills/finance-shorts-explainer/scripts/*.sh; do bash -n "$f"; done
+
+  finance-shorts:
+    name: finance-shorts-explainer（文案检查 + 分镜检查 + PIL 预览）
+    runs-on: ubuntu-latest
+    env:
+      FSE: skills/finance-shorts-explainer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install numpy pillow soundfile
+      - name: Python 语法
+        run: python3 -m py_compile $FSE/scripts/*.py $FSE/templates/*.py tests/*.py
+      - name: 合规 profile 单元测试
+        run: python3 -m unittest discover -s tests -v
+      - name: 示例文案在每个 profile 下通过
+        run: |
+          for p in $FSE/compliance/*.json; do
+            python3 $FSE/scripts/lint_script.py $FSE/templates/cfd_script.json --profile "$(basename "$p" .json)"
+          done
+      - name: 示例分镜 check + 预览（假时间轴，不配音）
+        run: |
+          W="$RUNNER_TEMP/cfd"; mkdir -p "$W"
+          cp $FSE/templates/cfd_script.json "$W/script.json"
+          cp $FSE/templates/cfd_storyboard.py "$W/storyboard.py"
+          python3 tests/fake_timing.py "$W/script.json"
+          cd "$W"
+          python3 "$GITHUB_WORKSPACE/$FSE/scripts/engine.py" storyboard.py check --backend pil
+          python3 "$GITHUB_WORKSPACE/$FSE/scripts/engine.py" storyboard.py preview --backend pil --guides --cols 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cfd-preview-sheet
+          path: ${{ runner.temp }}/cfd/stills/sheet.jpg
+
+  remotion-template:
+    name: Remotion 模板类型检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: tsc --noEmit
+        working-directory: skills/finance-shorts-explainer/templates/remotion
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts
+          npx tsc --noEmit -p .

@@ -1,5 +1,7 @@
 {
+ "disclaimer": "本视频仅供教育参考，不构成投资建议",
  "brief": {
+  "compliance": "generic",
   "audience": "刚接触交易、听过 CFD 但没弄懂杠杆的年轻人",
   "question": "为什么黄金只动 1%，CFD 账户里的保证金却能动 10%？",
   "hidden_variable": "保证金：只交一部分钱，盈亏却按整个仓位算",
