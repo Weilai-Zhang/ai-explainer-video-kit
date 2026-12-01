@@ -1,0 +1,23 @@
+{
+  "name": "asic",
+  "extends": "generic",
+  "description": "澳大利亚（ASIC）：在 generic 基础上，参考 RG 234（2026 年 6 月更新版）对广告平衡、风险提示醒目、突出杠杆产品特殊风险的要求。",
+  "banned": ["低风险", "轻松赚", "稳定收益", "每月收益", "月入", "高胜率", "安全地放大", "安全杠杆"],
+  "rules": {},
+  "require": [
+    {"id": "disclaimer", "where": "last", "level": "error",
+     "pattern": "(不构成投资建议|仅供教育|仅供参考)",
+     "hint": "缺少「仅供教育参考，不构成投资建议」：写进 script.json 顶层的 disclaimer 字段，并在片尾画面上显示"},
+    {"id": "special_risk", "where": "all", "level": "warn",
+     "pattern": "(追加保证金|追保|强制平仓|强平|爆仓)",
+     "hint": "RG 234 期望杠杆产品突出不易察觉的特殊风险（如追加保证金）：至少在一句旁白或字幕里提到追加保证金或强制平仓"}
+  ],
+  "brand_notes": [
+    "带品牌的内容属于金融产品广告：风险提示要和收益信息同样醒目、同时出现，不能只放在链接或 PDS 里；发布前交合规团队审核。"
+  ],
+  "references": [
+    "https://www.asic.gov.au/regulatory-resources/find-a-document/regulatory-guides/rg-234-advertising-financial-products-and-services-including-credit",
+    "https://download.asic.gov.au/media/5kipk33q/rg227-published-12-august-2011_20230906.pdf"
+  ],
+  "notes": "根据公开的 ASIC 指引整理的检查项，不是法律意见；以公司合规团队意见为准。"
+}

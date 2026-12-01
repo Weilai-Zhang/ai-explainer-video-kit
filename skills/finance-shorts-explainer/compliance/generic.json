@@ -1,0 +1,17 @@
+{
+  "name": "generic",
+  "description": "默认：杠杆类金融产品（CFD、外汇、贵金属、指数）的通用稳妥底线，不针对某一监管地区。",
+  "banned": ["稳赚", "躺赚", "保本", "零风险", "无风险", "必涨", "必赚", "稳赚不赔", "包赚", "翻倍收益", "暴富", "抄底就赚", "闭眼买"],
+  "rules": {"two_sided_examples": true},
+  "require": [
+    {"id": "risk_warning", "where": "last", "level": "error",
+     "pattern": "(风险|亏损|亏)",
+     "hint": "最后一个场景没有风险提示：片尾的旁白或字幕要说明杠杆会放大亏损"},
+    {"id": "disclaimer", "where": "last", "level": "warn",
+     "pattern": "(不构成投资建议|仅供教育|仅供参考)",
+     "hint": "没找到「仅供教育参考，不构成投资建议」：写进 script.json 顶层的 disclaimer 字段，并在片尾画面上显示"}
+  ],
+  "brand_notes": [],
+  "references": [],
+  "notes": "这些是通用的稳妥做法，不是法律意见；以公司合规团队和所在监管地区的要求为准。"
+}

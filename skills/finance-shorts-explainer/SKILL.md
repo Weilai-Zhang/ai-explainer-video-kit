@@ -15,7 +15,8 @@ description: 竖屏 9:16 财经科普短视频（纯配音、无真人出镜）�
 
 - `scripts/engine.py`：分镜编译、关键词计时、审片、音效合成与混音；渲染后端 `remotion`（默认）或 `pil`
 - `scripts/tts.py`：配音。默认用 Edge-TTS 的微软神经网络音色（在线、免费、不用 key），按每句的语气标注调语速/音高/音量并精确放置停顿，逐字时间来自服务返回的字边界；SenseVoice 识别做清晰度复核。连不上时自动退回离线 MeloTTS（sherpa-onnx），首次运行从 GitHub 下载模型约 390 MB
-- `scripts/lint_script.py`：文案检查（brief、隐藏变量是否贯穿、结尾是否回应开头、句长、朗读写法、合规禁用词、盈亏两个方向、数字来源）
+- `scripts/lint_script.py`：文案检查（brief、隐藏变量是否贯穿、结尾是否回应开头、句长、朗读写法、数字来源；合规禁用词、风险提示、免责声明、盈亏两个方向按合规 profile 检查）
+- `compliance/*.json`：合规 profile。`generic`（默认，杠杆类产品通用底线）、`asic`（澳大利亚，参考 RG 234）、`fca`（英国，参考 COBS 22.5）、`general`（非金融题材，关闭金融合规检查）。可以照格式新增，用 `extends` 继承
 - `scripts/setup_remotion.sh`：在工程里建立 `remotion/`（复制模板、下载 OFL 字体、npm install）
 - `templates/remotion/`：Remotion 渲染工程（`package.json` `remotion.config.ts` `tsconfig.json` `.gitignore` `src/index.ts` `src/Root.tsx` `src/Scene.tsx` `src/elements.tsx` `src/props.tsx` `src/lib.ts`）
 - `references/style-vertical.md`：风格规则、色板、字体、转场、声音电平、字幕、节奏。规划场景前必须读。
@@ -25,7 +26,7 @@ description: 竖屏 9:16 财经科普短视频（纯配音、无真人出镜）�
 - `templates/cfd_script.json` + `templates/cfd_storyboard.py`：完整示例（CFD 一分钟科普，8 个场景，含 brief）。
 - `NOTICE.md`：来源和许可。
 
-开工时把整个 skill 目录复制（或软链接）到工作目录的 `fse/` 下，下面的命令都按 `fse/...` 写：`cp -R <skill> ./fse`（或 `ln -s <skill> ./fse`）；`scripts/*.sh` 要有执行权限。本地没有这个目录时（例如只在 claude.ai Project「Vatee Intern」里用），用 Projects 工具逐个 `project_read` 路径前缀 `skills/finance-shorts-explainer/` 下的文档写进 `fse/`；或 `git clone --depth 1 https://github.com/Weilai-Zhang/ai-explainer-video-kit` 后复制其中的 `skills/finance-shorts-explainer`。字体缺失时 `setup_remotion.sh` 和 `engine.py` 会从 github.com/google/fonts 自动下载（OFL 许可）。
+开工时把整个 skill 目录复制（或软链接）到工作目录的 `fse/` 下，下面的命令都按 `fse/...` 写：`cp -R <skill> ./fse`（或 `ln -s <skill> ./fse`）；`scripts/*.sh` 要有执行权限。本地没有这个目录时（例如 skill 文件只存在于 claude.ai Project 的文档里），用 Projects 工具逐个 `project_read` 路径前缀 `skills/finance-shorts-explainer/` 下的文档写进 `fse/`；或 `git clone --depth 1 https://github.com/Weilai-Zhang/ai-explainer-video-kit` 后复制其中的 `skills/finance-shorts-explainer`。字体缺失时 `setup_remotion.sh` 和 `engine.py` 会从 github.com/google/fonts 自动下载（OFL 许可）。
 
 ## 环境
 
@@ -41,6 +42,7 @@ description: 竖屏 9:16 财经科普短视频（纯配音、无真人出镜）�
 - 主题和目标平台（抖音、小红书、视频号）；目标时长（默认 60 秒左右）。
 - 品牌：要不要放名字或 Logo？有没有官方素材、色值、要引用的官方数字？没有就不放（`P.brand = None`）。
 - 有没有固定的风险提示措辞？有就原样用。
+- 面向哪个监管地区？决定 `brief.compliance`：澳大利亚 `asic`、英国 `fca`、不确定用 `generic`；不是金融题材用 `general`。
 - 背景音乐：有版权清楚的音乐文件就用 `--music`；没有就不加，告诉用户可在剪映里加平台曲库音乐。
 
 ### 1. 写文案 `script.json`
@@ -53,16 +55,18 @@ description: 竖屏 9:16 财经科普短视频（纯配音、无真人出镜）�
 4. **给每句标语气 `tone`**（配音导演层，决定像不像真人）：`hook` 开场钩子（快、亮）、`question` 提问（上扬，后留悬念停顿）、`explain` 平稳讲解、`punch` 强调/结论（放慢、压低、加重，后停一拍）、`warn` 风险提示（慢、沉）、`light` 轻松带过、`aside` 小声补一句。不标时：问号句算 question，第一句算 hook，其余 explain。可选 `beat`（这句前先停几秒，用在揭晓答案前，0.1–0.3）和 `pause`（覆盖这句后的停顿秒数）、`rate`/`pitch`（再微调，单位 % / Hz）。一个场景里不要句句 punch：一段里一到两个重音，其余 explain，起伏才明显。
 
 ```json
-{"brief": {"question": "…", "hidden_variable": "…", "hidden_key": "…", "mechanism": ["…"], "analogy": "…",
+{"disclaimer": "本视频仅供教育参考，不构成投资建议",
+ "brief": {"compliance": "generic", "question": "…", "hidden_variable": "…", "hidden_key": "…", "mechanism": ["…"], "analogy": "…",
            "analogy_key": "…", "hook_key": "…", "target_sec": 60, "facts": [{"claim": "…", "type": "example"}]},
  "scenes": [{"id": "hook", "pace": "brisk", "lines": [{"say": "…", "sub": "…【关键词】…", "tone": "hook"}]}]}
 ```
 
 ```bash
-python3 fse/scripts/lint_script.py script.json
+python3 fse/scripts/lint_script.py script.json                 # profile 取 brief.compliance，默认 generic
+python3 fse/scripts/lint_script.py script.json --profile asic  # 临时换 profile 检查
 ```
 
-错误必须改完；提醒逐条判断。再用评分表自评，低于 75 分先改结构（问题 → 变量 → 机制链），最后才改措辞。把 brief 和字幕文本发给用户看一眼再配音；用户不在场就直接继续，交付时说明。
+合规要求来自 profile（`fse/compliance/<名字>.json`），说明见 `references/script-and-compliance.md` 第 3 节。片尾的免责声明写在 script.json 顶层的 `disclaimer` 字段，分镜里在最后一个场景用 `Text` 原样显示，并至少停留 2 秒（`engine.py check` 会检查）。错误必须改完；提醒逐条判断。再用评分表自评，低于 75 分先改结构（问题 → 变量 → 机制链），最后才改措辞。把 brief 和字幕文本发给用户看一眼再配音；用户不在场就直接继续，交付时说明。
 
 ### 2. 配音
 

@@ -2,16 +2,20 @@
 """Check script.json before voicing it: structure (brief, hidden variable, ending), spoken form,
 length, compliance wording, two-sided money examples, number sources.
 
-usage: python3 lint_script.py script.json        exit code 1 when there are errors
+usage: python3 lint_script.py script.json [--profile generic|general|asic|fca|path.json]
+       exit code 1 when there are errors, 2 when the profile cannot be loaded
+
+Compliance rules (banned words, required risk wording, two-sided examples) come from a profile in
+<skill>/compliance/. Choose it with --profile, or with "compliance" in script.json's brief; default generic.
 
 Method: references/script-method.md (adapted from NBrangerF/xiao-lin-shuo-skill and
 iart-ai/explainer-video-skills, both MIT) and references/script-and-compliance.md.
 """
-import json, re, sys
+import json, os, re, sys
 
 CHARS_PER_SEC = 6.3          # measured with tts.py at speed 1.0 (388 chars incl. punctuation -> 61 s of speech)
 SCENE_MAX, LINE_MAX = 120, 28
-BANNED = ["稳赚", "躺赚", "保本", "零风险", "无风险", "必涨", "必赚", "稳赚不赔", "包赚", "翻倍收益", "暴富", "抄底就赚", "闭眼买"]
+PROFILE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "compliance")
 ACRONYMS = {"CFD", "MT4", "MT5", "ETF", "GDP", "CPI", "API", "AI", "K线"}
 PACES = {"brisk", "normal", "slow", None}
 GAIN = re.compile(r"(赚|盈利|涨了|收益|\+)")
@@ -22,11 +26,47 @@ NUM = re.compile(r"[0-9]|百分之|[一二三四五六七八九十百千万]+(�
 def clean(s): return s.replace("【", "").replace("】", "")
 
 
+def load_profile(ref, _seen=()):
+    """Load a compliance profile by name (compliance/<name>.json) or path; 'extends' merges a parent:
+    banned / brand_notes / references are added, rules are overridden key by key, require items are
+    replaced by id."""
+    path = ref if ref.endswith(".json") else os.path.join(PROFILE_DIR, ref + ".json")
+    if not os.path.exists(path):
+        names = sorted(f[:-5] for f in os.listdir(PROFILE_DIR) if f.endswith(".json"))
+        raise ValueError(f"找不到合规 profile「{ref}」，可选：{', '.join(names)}，或给出 .json 路径")
+    if path in _seen: raise ValueError(f"profile 循环继承：{path}")
+    d = json.load(open(path, encoding="utf-8"))
+    if d.get("extends"):
+        base = load_profile(d["extends"], _seen + (path,))
+        req = {r["id"]: r for r in base.get("require", [])}
+        for r in d.get("require", []): req[r["id"]] = r
+        d = {**base, **{k: v for k, v in d.items() if k not in ("extends",)},
+             "banned": base.get("banned", []) + [w for w in d.get("banned", []) if w not in base.get("banned", [])],
+             "rules": {**base.get("rules", {}), **d.get("rules", {})},
+             "require": list(req.values()),
+             "brand_notes": base.get("brand_notes", []) + d.get("brand_notes", []),
+             "references": base.get("references", []) + d.get("references", [])}
+    d.setdefault("name", os.path.basename(path)[:-5])
+    return d
+
+
+def pick_profile(argv, brief):
+    if "--profile" in argv:
+        i = argv.index("--profile")
+        if i + 1 < len(argv): return argv[i + 1]
+    return (brief or {}).get("compliance") or "generic"
+
+
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else "script.json"
-    d = json.load(open(path)); scenes = d.get("scenes", [])
+    args = [a for i, a in enumerate(sys.argv[1:], 1) if a != "--profile" and sys.argv[i - 1] != "--profile"]
+    path = args[0] if args else "script.json"
+    d = json.load(open(path, encoding="utf-8")); scenes = d.get("scenes", [])
     errs, warns = [], []
     b = d.get("brief")
+    try: prof = load_profile(pick_profile(sys.argv, b))
+    except ValueError as e:
+        print("错误:", e); sys.exit(2)
+    banned, rules = prof.get("banned", []), prof.get("rules", {})
     if not b:
         errs.append("缺少 brief：先写核心问题、隐藏变量、机制链、类比、结尾（见 references/script-method.md）")
         b = {}
@@ -54,7 +94,7 @@ def main():
             for w in re.findall(r"[A-Za-z][A-Za-z0-9]*", say):
                 if w.upper() not in ACRONYMS: warns.append(f"{tag} 朗读文本里有英文「{w}」，确认读法或改中文")
             if re.search(r"[0-9%$]", say): warns.append(f"{tag} 朗读文本里有阿拉伯数字或符号，改成汉字读法（say 字段）：「{say}」")
-            for w in BANNED:
+            for w in banned:
                 if w in say or w in sub: errs.append(f"{tag} 含合规禁用词「{w}」")
             a = set(clean(sub)) - set("，。？！：；、 【】"); c = set(say) - set("，。？！：；、 ")
             if a and len(a & c) / len(a) < 0.45: warns.append(f"{tag} 字幕和朗读差别很大，确认是同一句话：「{sub}」/「{say}」")
@@ -66,10 +106,21 @@ def main():
     # two-sided money examples
     gains = [s for s in says_all if GAIN.search(s) and NUM.search(s)]
     losses = [s for s in says_all if LOSS.search(s) and NUM.search(s)]
-    if gains and not losses: errs.append("只有盈利算例没有亏损算例：同一个数字两个方向都要算")
-    # risk warning at the end
-    if scenes and not re.search(r"(风险|亏损|亏)", says_all[-1] + json.dumps(scenes[-1], ensure_ascii=False)):
-        errs.append("最后一个场景没有风险提示")
+    if rules.get("two_sided_examples") and gains and not losses:
+        errs.append("只有盈利算例没有亏损算例：同一个数字两个方向都要算")
+    # profile requirements: "last" = last scene (say + sub + every field) + top-level disclaimer; "all" = whole script
+    disc = d.get("disclaimer") or ""
+    if disc:
+        for w in banned:
+            if w in disc: errs.append(f"disclaimer 含合规禁用词「{w}」")
+    last = (says_all[-1] + json.dumps(scenes[-1], ensure_ascii=False)) if scenes else ""
+    every = json.dumps(scenes, ensure_ascii=False)
+    for r in prof.get("require", []):
+        hay = (last if r.get("where", "all") == "last" else every) + "\n" + disc
+        if not re.search(r["pattern"], hay, re.S):
+            (errs if r.get("level") == "error" else warns).append(r.get("hint") or f"缺少 {r['id']}")
+    if b.get("brand"):
+        for n in prof.get("brand_notes", []): warns.append("品牌内容：" + n)
     # hidden variable carried through; ending returns to the hook; one analogy
     hk = b.get("hidden_key")
     if hk:
@@ -89,7 +140,7 @@ def main():
         if f.get("type") == "sourced" and not (f.get("source") and f.get("checked")):
             errs.append(f"facts「{f.get('claim')}」标为 sourced，但缺 source 或 checked 日期")
 
-    print(f"{len(scenes)} 个场景，{len(text)} 字，预计约 {est:.0f} 秒（目标 {tgt} 秒）")
+    print(f"{len(scenes)} 个场景，{len(text)} 字，预计约 {est:.0f} 秒（目标 {tgt} 秒）｜合规 profile：{prof['name']}")
     for e in errs: print("错误:", e)
     for w in warns: print("提醒:", w)
     if not errs and not warns: print("通过")

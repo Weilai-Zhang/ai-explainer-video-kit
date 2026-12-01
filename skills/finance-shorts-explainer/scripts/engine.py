@@ -857,7 +857,15 @@ def qc_gates(P, root):
                 if ln.startswith("错误"): errs.append("文案 " + ln.split(":", 1)[-1].strip())
                 elif ln.startswith("提醒"): warns.append("文案 " + ln.split(":", 1)[-1].strip())
         except Exception as e: warns.append(f"文案检查没跑成：{e}")
-        script = json.load(open(sp))["scenes"]
+        sdoc = json.load(open(sp, encoding="utf-8")); script = sdoc["scenes"]
+        disc = (sdoc.get("disclaimer") or "").strip()
+        if disc and P.scenes:
+            def _txt(e): return " ".join(str(x) for x in (getattr(e, "s", None), getattr(e, "title", None), getattr(e, "body", None))
+                                          if isinstance(x, str)) + " ".join(map(str, getattr(e, "lines", None) or []))
+            shown = [e for e in P.scenes[-1].els if disc in _txt(e)]
+            if not shown: errs.append(f"片尾画面没有显示 script.json 的 disclaimer「{disc}」：在最后一个场景加 Text(..., \"{disc}\")")
+            elif any(e.t > P.scenes[-1].dur - 2.0 for e in shown):
+                warns.append("片尾的 disclaimer 出现时离结束不到 2 秒：提前入场，至少停留 2 秒")
         def cl(x): return re.sub(r"[\s，。？！：；、,.?!:;…·【】—]", "", x)
         for i, (sc, tm) in enumerate(zip(script, P.timing)):
             a = [cl(l.get("say") or l.get("sub", "")) for l in sc["lines"]]; b = [cl(s["say"]) for s in tm["subs"]]

@@ -139,5 +139,5 @@ def build(P):
     s.focus(s.line(2), ["w"])
     s.add(Prop("warning", 540, 1130, 0.85, id="w", enter="slam", sfx="stamp"), t=s.line(2))
     s.add(Text(540, 1420, "亏损会被迅速放大", size=70, role="heavy", col=RED, id="w"), t=s.k("亏损"))
-    s.add(Text(540, 1540, "本视频仅供教育参考，不构成投资建议", size=36, role="body", col="sub", id="w"), t=s.k("亏损") + 0.4)
+    s.add(Text(540, 1540, "本视频仅供教育参考，不构成投资建议", size=36, role="body", col="sub", id="w"), t=s.line(2) + 0.3)   # on screen ≥ 2 s
     s.kf("answer", s.line(2) - 0.3).kf("end", s.end(-0.5))
