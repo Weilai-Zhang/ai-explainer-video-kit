@@ -1,6 +1,6 @@
 ---
-name: "finance-shorts-explainer"
-description: "竖屏 9:16 财经科普短视频（纯配音、无真人出镜）：隐藏变量式文案方法与检查、中文神经语音配音（edge-tts，带离线备选）、逐字高亮字幕、关键词计时分镜、Remotion 渲染、质检关卡。用于做 CFD、外汇、杠杆、点差等金融概念的抖音、小红书、视频号讲解视频。"
+name: finance-shorts-explainer
+description: 竖屏 9:16 财经科普短视频（纯配音、无真人出镜）：隐藏变量式文案方法与检查、带语气标注的神经网络中文配音（Edge-TTS，离线 MeloTTS 兜底）、逐字高亮字幕、关键词计时分镜、Remotion 渲染、质检关卡。用于做 CFD、外汇、杠杆、点差等金融概念的抖音、小红书、视频号讲解视频。
 ---
 
 # 竖屏财经科普短视频
@@ -14,7 +14,7 @@ description: "竖屏 9:16 财经科普短视频（纯配音、无真人出镜）
 脚本、Remotion 模板和参考文档都在本 skill 目录里（下文记作 `<skill>`）：
 
 - `scripts/engine.py`：分镜编译、关键词计时、审片、音效合成与混音；渲染后端 `remotion`（默认）或 `pil`
-- `scripts/tts.py`：配音。默认用 edge-tts（微软神经语音，在线、免费、无需密钥，按每句的 `tone` 调语速语调）；服务不可用时退回离线引擎（sherpa-onnx + MeloTTS 中英模型，`--engine melo`）。合成后用 SenseVoice 语音识别对齐出每句、每个字的时间。离线模型首次运行从 GitHub 下载，共约 390 MB
+- `scripts/tts.py`：配音。默认用 Edge-TTS 的微软神经网络音色（在线、免费、不用 key），按每句的语气标注调语速/音高/音量并精确放置停顿，逐字时间来自服务返回的字边界；SenseVoice 识别做清晰度复核。连不上时自动退回离线 MeloTTS（sherpa-onnx），首次运行从 GitHub 下载模型约 390 MB
 - `scripts/lint_script.py`：文案检查（brief、隐藏变量是否贯穿、结尾是否回应开头、句长、朗读写法、合规禁用词、盈亏两个方向、数字来源）
 - `scripts/setup_remotion.sh`：在工程里建立 `remotion/`（复制模板、下载 OFL 字体、npm install）
 - `templates/remotion/`：Remotion 渲染工程（`package.json` `remotion.config.ts` `tsconfig.json` `.gitignore` `src/index.ts` `src/Root.tsx` `src/Scene.tsx` `src/elements.tsx` `src/props.tsx` `src/lib.ts`）
@@ -25,11 +25,12 @@ description: "竖屏 9:16 财经科普短视频（纯配音、无真人出镜）
 - `templates/cfd_script.json` + `templates/cfd_storyboard.py`：完整示例（CFD 一分钟科普，8 个场景，含 brief）。
 - `NOTICE.md`：来源和许可。
 
-开工时把整个 skill 目录复制（或软链接）到工作目录的 `fse/` 下，下面的命令都按 `fse/...` 写：`cp -R <skill> ./fse`（或 `ln -s <skill> ./fse`）。字体不随包附带，`setup_remotion.sh` 和 `engine.py` 会从 github.com/google/fonts 自动下载（OFL 许可）。
+开工时把整个 skill 目录复制（或软链接）到工作目录的 `fse/` 下，下面的命令都按 `fse/...` 写：`cp -R <skill> ./fse`（或 `ln -s <skill> ./fse`）；`scripts/*.sh` 要有执行权限。本地没有这个目录时（例如只在 claude.ai Project「Vatee Intern」里用），用 Projects 工具逐个 `project_read` 路径前缀 `skills/finance-shorts-explainer/` 下的文档写进 `fse/`；或 `git clone --depth 1 https://github.com/Weilai-Zhang/ai-explainer-video-kit` 后复制其中的 `skills/finance-shorts-explainer`。字体缺失时 `setup_remotion.sh` 和 `engine.py` 会从 github.com/google/fonts 自动下载（OFL 许可）。
 
 ## 环境
 
-- Python 3：numpy、Pillow、soundfile、edge-tts、sherpa-onnx（缺包：`pip install numpy pillow soundfile edge-tts sherpa-onnx`，系统 Python 受保护时加 `--break-system-packages` 或用 venv）；ffmpeg。
+- Python 3：numpy、Pillow、soundfile、sherpa-onnx、edge-tts（缺包：`pip install --break-system-packages numpy pillow soundfile sherpa-onnx edge-tts`）；ffmpeg。
+- Edge-TTS 需要能访问 `speech.platform.bing.com`（claude.ai 里在 设置 → 功能 的域名白名单放开）。它是非官方接口，个人使用；失败会自动退回离线音色并在输出里提示。
 - Remotion 后端：Node ≥ 20、npm、Chrome（系统 Chrome 优先；没有时 Remotion 自己下载）。
 - Remotion 许可：个人和 3 人以内公司免费（含商用）。
 
@@ -49,11 +50,12 @@ description: "竖屏 9:16 财经科普短视频（纯配音、无真人出镜）
 1. **先写 brief，不写旁白**：核心问题（"为什么明明 Y，却 X？"）、一个隐藏变量、3–6 步机制链、一个贯穿全片的类比、开头钩子关键词、数字来源表（`facts`）。
 2. **按 60 秒结构排场景**：钩子 → 重构 → 隐藏变量 → 机制链（配一个贯穿的算例）→ 代价与边界 → 反转结尾（回到开头的问题）+ 风险提示。6–9 个场景，每场景 2–4 句、120 字以内；深色和白纸交替（R2）。每个场景标 `pace`（brisk / normal / slow）。
 3. **写旁白**：口语短句，`say` 里数字写汉字，`sub` 用【】标关键词。
+4. **给每句标语气 `tone`**（配音导演层，决定像不像真人）：`hook` 开场钩子（快、亮）、`question` 提问（上扬，后留悬念停顿）、`explain` 平稳讲解、`punch` 强调/结论（放慢、压低、加重，后停一拍）、`warn` 风险提示（慢、沉）、`light` 轻松带过、`aside` 小声补一句。不标时：问号句算 question，第一句算 hook，其余 explain。可选 `beat`（这句前先停几秒，用在揭晓答案前，0.1–0.3）和 `pause`（覆盖这句后的停顿秒数）、`rate`/`pitch`（再微调，单位 % / Hz）。一个场景里不要句句 punch：一段里一到两个重音，其余 explain，起伏才明显。
 
 ```json
 {"brief": {"question": "…", "hidden_variable": "…", "hidden_key": "…", "mechanism": ["…"], "analogy": "…",
            "analogy_key": "…", "hook_key": "…", "target_sec": 60, "facts": [{"claim": "…", "type": "example"}]},
- "scenes": [{"id": "hook", "pace": "brisk", "lines": [{"say": "…", "sub": "…【关键词】…"}]}]}
+ "scenes": [{"id": "hook", "pace": "brisk", "lines": [{"say": "…", "sub": "…【关键词】…", "tone": "hook"}]}]}
 ```
 
 ```bash
@@ -65,16 +67,17 @@ python3 fse/scripts/lint_script.py script.json
 ### 2. 配音
 
 ```bash
-python3 fse/scripts/tts.py script.json            # 默认 edge-tts 云希；离线：--engine melo
+python3 fse/scripts/tts.py script.json                     # 默认 Edge-TTS 云希，基础语速 +12%
+python3 fse/scripts/tts.py script.json --voice yunyang     # 换音色
+python3 fse/scripts/tts.py script.json --engine melo       # 离线兜底
 ```
 
-- edge-tts（默认）：逐句合成，每句按 `tone`（hook / question / explain / punch / warn / light / aside）调语速、音高、音量，句间停顿由脚本放置（行内可写 `beat`、`pause`、`rate`、`pitch` 微调）；`--voice` 换声音，`--rate` 调基础语速（默认 +12%）。
-- 离线 melo 引擎：每个场景的几句话合成一段连贯的朗读，语调在句子之间自然衔接，停顿来自标点（`--pause` 调停顿长短，默认 0.35）。场景之间留段落停顿。
-- 这个小模型一次读太长会含糊：单次最多 `--max-chars 120` 字，超长的场景会在句号处自动分成几段读。所以写文案时一个场景控制在 2–4 句、120 字以内。
-- 合成后自动做语音识别，对齐出每句的起止时间和每个字的时间（`timing.json` 里的 `ct`），分镜里的 `s.k("关键词")` 和逐字高亮字幕都直接用实测时间。
-- 输出里每个场景有一个 `clarity`（识别出的文字比例）。低于 0.75 会提示：把那个场景的句子改短、换掉生僻词或英文缩写，再重新生成。
-- 语速默认 1.0，再乘以场景的 `pace`（brisk ×1.05、slow ×0.95）：钩子和问题段轻快，机制段放慢。要整体更快，优先删字。
-- `--mode line` 是旧的逐句合成，只在连读出问题时临时用。
+- 音色：`yunxi` 云希（年轻男声、活泼，默认，适合抖音口播）、`yunyang` 云扬（新闻播报感，配编辑部风）、`xiaoxiao` 晓晓（亲和女声，配白板风）、`yunjian` 云健（激昂）、`xiaoyi` 晓伊（活泼女声）。也可传完整名称。
+- 读法：以句为单位合成；一句话被拆成两行字幕（上一行以逗号结尾、语气相同）时会合在一起读，保证整句语调连贯。每句按 `tone` 设定语速、音高、音量，句与句之间的停顿由脚本精确放置（问句后长停、强调句后停一拍、`beat` 制造悬念），不靠模型自己猜。
+- 节奏：`--rate` 是整体语速（%），再叠加场景 `pace`（brisk +6、slow −5）和语气。`--pause-scale` 整体缩放停顿（嫌拖就 0.85）。短视频想更紧凑，优先删字，其次加 `--rate`，不要低于停顿。
+- 计时：每个字的时间来自服务返回的字边界（`timing.json` 的 `ct`），分镜里的 `s.k("关键词")` 直接用；SenseVoice 再识别一遍给出 `clarity`，低于 0.75 多半是多音字或英文缩写读错，改 `say` 的写法（如写成谐音或拆开）后重配。`--no-verify` 跳过复核。
+- 局限：Edge 接口不支持情绪风格和 SSML，表现力来自语气预设和停顿；同一音色用的人多，辨识度高。要更像真人，可以换自录配音（见 `references/script-and-compliance.md` 的 AI 标注规则）。
+- 离线 `--engine melo`：每个场景一次连读（`--pause` 调标点停顿，`--max-chars 120` 分段），用识别对齐出时间；`--mode line` 是旧的逐句合成。
 
 ### 3. 场景表（先写表，再写代码）
 
@@ -130,7 +133,7 @@ Remotion 渲染画面，引擎再把响度标准化后的混音（人声 -20 dBF
 ### 7. 交付
 
 - 发送 mp4；用户有连接的文件夹时同时写回该文件夹。
-- 一句话说明：用的是合成配音、`qc.json` 的结论、有没有背景音乐、需要人工确认的事实或措辞。
+- 一句话说明：用的是哪个合成音色、`qc.json` 的结论、有没有背景音乐、需要人工确认的事实或措辞。
 - 人工试听是发布前的最后一关（`qc.json` 里 `human_listen` 为 pending）：提醒用户完整听一遍，尤其数字、英文缩写和停顿。
 
 ## 使用边界

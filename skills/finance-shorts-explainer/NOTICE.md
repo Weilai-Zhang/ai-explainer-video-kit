@@ -11,7 +11,8 @@
 - Word-highlight captions and the "text is always rendered by code" layering are our own implementations of ideas
   seen in hongtao520/ht-chalkboard-video and liangdabiao/stem-explainer-video. Those repositories publish no license,
   so no code or text from them is included.
-- Fonts are not bundled. engine.py and setup_remotion.sh download Bebas Neue / Oswald / Quicksand / Noto Sans SC
+- Fonts are not bundled in the published kit (a local copy may keep OFL fonts in assets/fonts/, see LICENSES.txt there).
+  When missing, engine.py and setup_remotion.sh download Bebas Neue / Oswald / Quicksand / Noto Sans SC
   from github.com/google/fonts (SIL Open Font License 1.1) on first run. 优设标题黑 (YouShe) is optional and must be
   downloaded by the user from https://www.uisdc.com/uisdc-first-free-font.
 - Voice: edge-tts (LGPL-3.0, installed from PyPI, not bundled) calls Microsoft's online read-aloud service; check that
